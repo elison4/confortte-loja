@@ -1,3 +1,4 @@
+import AcompanharPedido from "./pages/AcompanharPedido";
 import React, { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useCatalog, API, request } from './services/api';
