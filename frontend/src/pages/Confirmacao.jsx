@@ -109,8 +109,6 @@ function Confirmacao() {
   ].includes(status?.pagamento);
 
   const voltarParaLoja = () => {
-    localStorage.removeItem('confortte-cart');
-    sessionStorage.removeItem('confortte-last-order');
     navigate('/produtos');
   };
 

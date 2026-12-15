@@ -261,6 +261,7 @@ function Pedido({ cart, notify }) {
         'confortte-last-order',
         JSON.stringify(order)
       );
+      sessionStorage.setItem('confortte-checkout-cart-snapshot', JSON.stringify(cart));
 
       sessionStorage.setItem(
         'confortte-checkout-total',
@@ -279,7 +280,6 @@ function Pedido({ cart, notify }) {
         throw new Error('O ambiente de pagamento não retornou o endereço de pagamento.');
       }
 
-      sessionStorage.removeItem(pendingKey);
       notify('Pedido registrado. Redirecionando para o ambiente de pagamento...');
 
       // O pagamento acontece no ambiente seguro do ambiente de pagamento.

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { useCatalog, API } from './services/api';
+import { useCatalog, API, request } from './services/api';
 
 import { Header, Footer } from './components';
 
@@ -35,6 +35,29 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('confortte-cart', JSON.stringify(cart));
   }, [cart]);
+
+  useEffect(() => {
+    let ativo = true, consultando = false, finalizado = false;
+    const verificar = async () => {
+      if (!ativo || consultando || finalizado) return;
+      let pedido;
+      try { pedido = JSON.parse(sessionStorage.getItem('confortte-last-order') || 'null'); } catch { return; }
+      if (!pedido?.numero) return;
+      consultando = true;
+      try {
+        const resultado = await request(`/pedidos/status/${encodeURIComponent(pedido.numero)}`);
+        if (!ativo || resultado.pagamento !== 'APROVADO') return;
+        finalizado = true;
+        const snapshot = sessionStorage.getItem('confortte-checkout-cart-snapshot');
+        if (snapshot && (localStorage.getItem('confortte-cart') || '[]') === snapshot) { localStorage.removeItem('confortte-cart'); setCart([]); }
+        sessionStorage.removeItem('confortte-pending-checkout');
+        sessionStorage.removeItem('confortte-checkout-cart-snapshot');
+      } catch {} finally { consultando = false; }
+    };
+    verificar();
+    const intervalo = window.setInterval(verificar, 10000);
+    return () => { ativo = false; window.clearInterval(intervalo); };
+  }, []);
 
   const notify = (message) => {
     setNotice(message);
