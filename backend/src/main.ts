@@ -11,11 +11,13 @@ async function bootstrap() {
       { rawBody: true },
     );
 
+  const allowedOrigins = [
+    'http://localhost:5173',
+    process.env.FRONTEND_URL,
+  ].filter(Boolean);
+
   app.enableCors({
-    origin: [
-      'http://localhost:5173',
-      'https://confortte-frontend.onrender.com',
-    ],
+    origin: allowedOrigins,
     credentials: false,
   });
 
