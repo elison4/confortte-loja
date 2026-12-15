@@ -132,6 +132,8 @@ function Header({ cartCount }) {
             Produtos
           </Link>
 
+          <Link to="/acompanhar-pedido" onClick={() => setOpen(false)}>Acompanhar pedido</Link>
+
           <a href="/admin">Área administrativa</a>
         </nav>
 

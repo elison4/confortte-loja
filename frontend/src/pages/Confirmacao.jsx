@@ -21,7 +21,7 @@ function Confirmacao() {
   useEffect(() => {
     try {
       const pedidoSalvo = JSON.parse(
-        sessionStorage.getItem('confortte-last-order') || 'null'
+        localStorage.getItem('confortte-last-order') || 'null'
       );
 
       const numeroUrl = searchParams.get('pedido');

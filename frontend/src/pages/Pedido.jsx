@@ -8,20 +8,7 @@ function Pedido({ cart, notify }) {
   const [busy, setBusy] = useState(false);
   const submitLock = useRef(false);
 
-  const [form, setForm] = useState({
-    nome: '',
-    email: '',
-    telefone: '',
-    tipoEntrega: 'ENVIO',
-    formaPagamento: 'PIX',
-    cep: '',
-    logradouro: '',
-    numero: '',
-    complemento: '',
-    bairro: '',
-    cidade: '',
-    estado: '',
-  });
+  const [form, setForm] = useState(() => { const inicial = { nome: "", email: "", telefone: "", tipoEntrega: "ENVIO", formaPagamento: "PIX", cep: "", logradouro: "", numero: "", complemento: "", bairro: "", cidade: "", estado: "" }; try { return { ...inicial, ...JSON.parse(localStorage.getItem("confortte-checkout-form") || "{}") }; } catch { return inicial; } });
 
   const [error, setError] = useState('');
   const [cepLoading, setCepLoading] = useState(false);
@@ -34,6 +21,8 @@ function Pedido({ cart, notify }) {
   const set = (key, value) => {
     setForm(old => ({ ...old, [key]: value }));
   };
+
+  useEffect(() => { localStorage.setItem("confortte-checkout-form", JSON.stringify(form)); }, [form]);
 
   const itemTotal = item => {
     if (item.type === 'KIT') {
@@ -240,9 +229,9 @@ function Pedido({ cart, notify }) {
       const pendingKey = 'confortte-pending-checkout';
       let pending = null;
       try {
-        pending = JSON.parse(sessionStorage.getItem(pendingKey) || 'null');
+        pending = JSON.parse(localStorage.getItem(pendingKey) || 'null');
       } catch {
-        sessionStorage.removeItem(pendingKey);
+        localStorage.removeItem(pendingKey);
       }
 
       let order;
@@ -254,16 +243,16 @@ function Pedido({ cart, notify }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
-        sessionStorage.setItem(pendingKey, JSON.stringify({ fingerprint, order }));
+        localStorage.setItem(pendingKey, JSON.stringify({ fingerprint, order }));
       }
 
-      sessionStorage.setItem(
+      localStorage.setItem(
         'confortte-last-order',
         JSON.stringify(order)
       );
-      sessionStorage.setItem('confortte-checkout-cart-snapshot', JSON.stringify(cart));
+      localStorage.setItem('confortte-checkout-cart-snapshot', JSON.stringify(cart));
 
-      sessionStorage.setItem(
+      localStorage.setItem(
         'confortte-checkout-total',
         String(totalFinal)
       );

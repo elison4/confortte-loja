@@ -41,17 +41,18 @@ export default function App() {
     const verificar = async () => {
       if (!ativo || consultando || finalizado) return;
       let pedido;
-      try { pedido = JSON.parse(sessionStorage.getItem('confortte-last-order') || 'null'); } catch { return; }
+      try { pedido = JSON.parse(localStorage.getItem('confortte-last-order') || 'null'); } catch { return; }
       if (!pedido?.numero) return;
       consultando = true;
       try {
         const resultado = await request(`/pedidos/status/${encodeURIComponent(pedido.numero)}`);
         if (!ativo || resultado.pagamento !== 'APROVADO') return;
         finalizado = true;
-        const snapshot = sessionStorage.getItem('confortte-checkout-cart-snapshot');
+        const snapshot = localStorage.getItem('confortte-checkout-cart-snapshot');
         if (snapshot && (localStorage.getItem('confortte-cart') || '[]') === snapshot) { localStorage.removeItem('confortte-cart'); setCart([]); }
-        sessionStorage.removeItem('confortte-pending-checkout');
-        sessionStorage.removeItem('confortte-checkout-cart-snapshot');
+        localStorage.removeItem('confortte-pending-checkout');
+        localStorage.removeItem('confortte-checkout-cart-snapshot');
+        localStorage.removeItem("confortte-checkout-form");
       } catch {} finally { consultando = false; }
     };
     verificar();
@@ -252,6 +253,7 @@ export default function App() {
         <Route path="/carrinho" element={<Carrinho {...shared} />} />
 
         <Route path="/pedido" element={<Pedido {...shared} />} />
+        <Route path="/acompanhar-pedido" element={<AcompanharPedido />} />
 
         <Route
           path="/pagamento/retorno"
