@@ -159,9 +159,9 @@ export class MercadoPagoService
       external_reference: String(pedido.id),
       payment_methods: paymentMethods,
       back_urls: {
-        success: `${frontendUrl}/confirmacao?pedido=${encodeURIComponent(pedido.numero)}`,
-        pending: `${frontendUrl}/confirmacao?pedido=${encodeURIComponent(pedido.numero)}`,
-        failure: `${frontendUrl}/confirmacao?pedido=${encodeURIComponent(pedido.numero)}`,
+        success: `${frontendUrl}/pagamento/retorno?pedido=${encodeURIComponent(pedido.numero)}`,
+        pending: `${frontendUrl}/pagamento/retorno?pedido=${encodeURIComponent(pedido.numero)}`,
+        failure: `${frontendUrl}/pagamento/retorno?pedido=${encodeURIComponent(pedido.numero)}`,
       },
     };
 
