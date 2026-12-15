@@ -4,6 +4,8 @@ import {
   InternalServerErrorException,
   NotFoundException,
   UnauthorizedException,
+  OnModuleInit,
+  OnModuleDestroy,
 } from '@nestjs/common';
 
 import {
@@ -17,11 +19,34 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PedidosService } from '../pedidos/pedidos.service';
 
 @Injectable()
-export class MercadoPagoService {
+export class MercadoPagoService
+  implements OnModuleInit, OnModuleDestroy
+{
+  private intervalo?: ReturnType<typeof setInterval>;
+  private inicializacao?: ReturnType<typeof setTimeout>;
+  private verificacaoEmAndamento = false;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly pedidosService: PedidosService,
   ) {}
+
+  onModuleInit() {
+    console.log('[Mercado Pago] Reconciliação automática agendada.');
+
+    this.inicializacao = setTimeout(() => {
+      void this.reconciliarPagamentosPendentes();
+    }, 15000);
+
+    this.intervalo = setInterval(() => {
+      void this.reconciliarPagamentosPendentes();
+    }, 120000);
+  }
+
+  onModuleDestroy() {
+    if (this.inicializacao) clearTimeout(this.inicializacao);
+    if (this.intervalo) clearInterval(this.intervalo);
+  }
 
   private obterCliente() {
     const accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN;
@@ -97,9 +122,7 @@ export class MercadoPagoService {
     const valorTotal = Number(pedido.total);
 
     if (!Number.isFinite(valorTotal) || valorTotal <= 0) {
-      throw new BadRequestException(
-        'O valor do pedido é inválido.',
-      );
+      throw new BadRequestException('O valor do pedido é inválido.');
     }
 
     const paymentMethods =
@@ -153,9 +176,14 @@ export class MercadoPagoService {
     try {
       preference = await preferenceClient.create({ body });
     } catch (error: any) {
-      console.error("[Mercado Pago] Erro ao criar checkout:", error?.message, error?.status, error?.cause);
+      console.error(
+        '[Mercado Pago] Erro ao criar checkout:',
+        error?.message,
+        error?.status,
+      );
+
       throw new InternalServerErrorException(
-        "Não foi possível criar o checkout no Mercado Pago.",
+        'Não foi possível criar o checkout no Mercado Pago.',
       );
     }
 
@@ -178,6 +206,167 @@ export class MercadoPagoService {
       checkoutId: String(preference.id),
       checkoutUrl: preference.init_point,
     };
+  }
+
+  private async confirmarPagamentoMercadoPago(pagamento: any) {
+    if (pagamento?.status !== 'approved') {
+      return false;
+    }
+
+    const pedidoId = Number(pagamento.external_reference);
+
+    if (!Number.isInteger(pedidoId) || pedidoId <= 0) {
+      throw new BadRequestException(
+        'Referência do pedido inválida no pagamento.',
+      );
+    }
+
+    const pedido = await this.prisma.pedido.findUnique({
+      where: { id: pedidoId },
+      include: { pagamento: true },
+    });
+
+    if (!pedido || !pedido.pagamento) {
+      throw new NotFoundException(
+        'Pedido ou pagamento não encontrado.',
+      );
+    }
+
+    if (pedido.pagamento.provedor !== 'MERCADO_PAGO') {
+      throw new BadRequestException(
+        'O pedido não pertence a esta integração de pagamento.',
+      );
+    }
+
+    const valorPagoCentavos = Math.round(
+      Number(pagamento.transaction_amount) * 100,
+    );
+
+    const valorPedidoCentavos = Math.round(
+      Number(pedido.total) * 100,
+    );
+
+    if (
+      pagamento.currency_id !== 'BRL' ||
+      valorPagoCentavos !== valorPedidoCentavos
+    ) {
+      throw new BadRequestException(
+        'O valor ou a moeda do pagamento não corresponde ao pedido.',
+      );
+    }
+
+    if (pedido.pagamento.status === 'APROVADO') {
+      return true;
+    }
+
+    if (pedido.pagamento.status !== 'PENDENTE') {
+      return false;
+    }
+
+    await this.pedidosService.confirmarPagamento(
+      pedidoId,
+      String(pagamento.id),
+    );
+
+    console.log(
+      `[Mercado Pago] Pedido ${pedido.numero} confirmado automaticamente.`,
+    );
+
+    return true;
+  }
+
+  async reconciliarPagamentosPendentes() {
+    if (this.verificacaoEmAndamento) return;
+
+    this.verificacaoEmAndamento = true;
+
+    try {
+      const accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN;
+
+      if (!accessToken) {
+        console.error(
+          '[Mercado Pago] Token não configurado; reconciliação ignorada.',
+        );
+        return;
+      }
+
+      const pendentes = await this.prisma.pagamento.findMany({
+        where: {
+          status: 'PENDENTE',
+          provedor: 'MERCADO_PAGO',
+        },
+        include: {
+          pedido: true,
+        },
+        orderBy: {
+          criadoEm: 'asc',
+        },
+        take: 20,
+      });
+
+      for (const registro of pendentes) {
+        try {
+          if (!registro.pedido) continue;
+
+          const parametros = new URLSearchParams({
+            external_reference: String(registro.pedido.id),
+            sort: 'date_created',
+            criteria: 'desc',
+            limit: '20',
+          });
+
+          const resposta = await fetch(
+            `https://api.mercadopago.com/v1/payments/search?${parametros.toString()}`,
+            {
+              method: 'GET',
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+                Accept: 'application/json',
+              },
+              signal: AbortSignal.timeout(15000),
+            },
+          );
+
+          if (!resposta.ok) {
+            console.error(
+              `[Mercado Pago] Consulta do pedido ${registro.pedido.id} retornou HTTP ${resposta.status}.`,
+            );
+            continue;
+          }
+
+          const resultado: any = await resposta.json();
+          const pagamentos = Array.isArray(resultado?.results)
+            ? resultado.results
+            : [];
+
+          const aprovado = pagamentos.find(
+            (item: any) =>
+              item.status === 'approved' &&
+              String(item.external_reference) ===
+                String(registro.pedido.id) &&
+              item.currency_id === 'BRL' &&
+              Math.round(Number(item.transaction_amount) * 100) ===
+                Math.round(Number(registro.pedido.total) * 100),
+          );
+
+          if (aprovado) {
+            await this.confirmarPagamentoMercadoPago(aprovado);
+          }
+        } catch (error: any) {
+          console.error(
+            `[Mercado Pago] Falha ao reconciliar pedido ${registro.pedido?.id}:`,
+            error?.message || 'erro desconhecido',
+          );
+        }
+      }
+    } catch (error: any) {
+      console.error(
+        '[Mercado Pago] Erro na reconciliação automática:',
+        error?.message || 'erro desconhecido',
+      );
+    } finally {
+      this.verificacaoEmAndamento = false;
+    }
   }
 
   async processarWebhook(
@@ -218,9 +407,7 @@ export class MercadoPagoService {
     let pagamento: any;
 
     try {
-      pagamento = await paymentClient.get({
-        id: dataId,
-      });
+      pagamento = await paymentClient.get({ id: dataId });
     } catch {
       throw new InternalServerErrorException(
         'Não foi possível consultar o pagamento no Mercado Pago.',
@@ -231,54 +418,7 @@ export class MercadoPagoService {
       return { recebido: true, aprovado: false };
     }
 
-    const pedidoId = Number(pagamento.external_reference);
-
-    if (!Number.isInteger(pedidoId) || pedidoId <= 0) {
-      throw new BadRequestException(
-        'Referência do pedido inválida no pagamento.',
-      );
-    }
-
-    const pedido = await this.prisma.pedido.findUnique({
-      where: { id: pedidoId },
-      include: {
-        pagamento: true,
-      },
-    });
-
-    if (!pedido || !pedido.pagamento) {
-      throw new NotFoundException(
-        'Pedido ou pagamento não encontrado.',
-      );
-    }
-
-    if (pedido.pagamento.provedor !== 'MERCADO_PAGO') {
-      throw new BadRequestException(
-        'O pedido não pertence a esta integração de pagamento.',
-      );
-    }
-
-    const valorPagoCentavos = Math.round(
-      Number(pagamento.transaction_amount) * 100,
-    );
-
-    const valorPedidoCentavos = Math.round(
-      Number(pedido.total) * 100,
-    );
-
-    if (
-      pagamento.currency_id !== 'BRL' ||
-      valorPagoCentavos !== valorPedidoCentavos
-    ) {
-      throw new BadRequestException(
-        'O valor ou a moeda do pagamento não corresponde ao pedido.',
-      );
-    }
-
-    await this.pedidosService.confirmarPagamento(
-      pedidoId,
-      String(pagamento.id),
-    );
+    await this.confirmarPagamentoMercadoPago(pagamento);
 
     return { recebido: true, aprovado: true };
   }
