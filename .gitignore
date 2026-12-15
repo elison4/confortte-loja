@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+*.log
+.DS_Store
+coverage/
+*.backup
+*.backup-*
+*.d.ts
+*.js.map
+backend/src/uploads/*.js

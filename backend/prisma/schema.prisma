@@ -1,0 +1,392 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =========================
+// ENUMS
+// =========================
+
+enum TipoVendaProduto {
+  UNIDADE
+  KIT
+}
+
+enum StatusPedido {
+  AGUARDANDO_PAGAMENTO
+  PAGO
+  EM_PREPARACAO
+  PRONTO_PARA_RETIRADA
+  ENVIADO
+  ENTREGUE
+  CANCELADO
+}
+
+enum StatusPagamento {
+  PENDENTE
+  APROVADO
+  RECUSADO
+  CANCELADO
+  REEMBOLSADO
+}
+
+enum FormaPagamento {
+  PIX
+  CARTAO_CREDITO
+}
+
+enum TipoEntrega {
+  ENVIO
+  RETIRADA
+}
+
+enum StatusEntrega {
+  PENDENTE
+  PREPARANDO
+  AGUARDANDO_RETIRADA
+  ENVIADO
+  ENTREGUE
+  CANCELADO
+}
+
+// =========================
+// ADMINISTRADOR
+// =========================
+
+model Administrador {
+  id           Int      @id @default(autoincrement())
+  nome         String
+  email        String   @unique
+  senhaHash    String   @map("senha_hash")
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  @@map("administradores")
+}
+
+// =========================
+// CATEGORIAS
+// =========================
+
+model Categoria {
+  id           Int      @id @default(autoincrement())
+  nome         String
+  slug         String   @unique
+  descricao    String?
+  ativa        Boolean  @default(true)
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  produtos Produto[]
+
+  @@map("categorias")
+}
+
+// =========================
+// PRODUTOS
+// =========================
+
+model Produto {
+  id        Int     @id @default(autoincrement())
+  nome      String
+  slug      String  @unique
+  descricao String?
+  preco     Decimal @db.Decimal(10, 2)
+
+  tipoVenda       TipoVendaProduto @default(UNIDADE) @map("tipo_venda")
+  quantidadeMinima Int?             @map("quantidade_minima")
+  precoKit         Decimal?         @map("preco_kit") @db.Decimal(10, 2)
+  permiteMistura   Boolean          @default(true) @map("permite_mistura")
+
+  publico   String  @default("UNISSEX")
+
+  ativo     Boolean @default(true)
+  destaque  Boolean @default(false)
+
+  categoriaId Int       @map("categoria_id")
+  categoria   Categoria @relation(fields: [categoriaId], references: [id])
+
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  imagens   ProdutoImagem[]
+  variantes ProdutoVariante[]
+  promocoes Promocao[]
+
+  @@index([categoriaId])
+  @@map("produtos")
+}
+
+// =========================
+// IMAGENS DOS PRODUTOS
+// =========================
+
+model ProdutoImagem {
+  id        Int     @id @default(autoincrement())
+  url       String
+  principal Boolean @default(false)
+  ordem     Int     @default(0)
+
+  produtoId Int     @map("produto_id")
+  produto   Produto @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+
+  corId Int? @map("cor_id")
+  cor   Cor? @relation(fields: [corId], references: [id], onDelete: SetNull)
+
+  @@index([produtoId])
+  @@index([corId])
+  @@map("produto_imagens")
+}
+
+// =========================
+// CORES
+// =========================
+
+model Cor {
+  id        Int     @id @default(autoincrement())
+  nome      String  @unique
+  codigoHex String? @map("codigo_hex")
+  ativa     Boolean @default(true)
+
+  variantes ProdutoVariante[]
+  imagens   ProdutoImagem[]
+
+  @@map("cores")
+}
+
+// =========================
+// TAMANHOS
+// =========================
+
+model Tamanho {
+  id    Int     @id @default(autoincrement())
+  nome  String  @unique
+  ordem Int     @default(0)
+  ativo Boolean @default(true)
+
+  variantes ProdutoVariante[]
+
+  @@map("tamanhos")
+}
+
+// =========================
+// VARIANTES E ESTOQUE
+// =========================
+
+model ProdutoVariante {
+  id      Int     @id @default(autoincrement())
+  sku     String  @unique
+  estoque Int     @default(0)
+  ativo   Boolean @default(true)
+
+  produtoId Int     @map("produto_id")
+  produto   Produto @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+
+  corId Int @map("cor_id")
+  cor   Cor @relation(fields: [corId], references: [id])
+
+  tamanhoId Int     @map("tamanho_id")
+  tamanho   Tamanho @relation(fields: [tamanhoId], references: [id])
+
+  itensPedido PedidoItem[]
+
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  @@unique([produtoId, corId, tamanhoId])
+  @@index([produtoId])
+  @@index([corId])
+  @@index([tamanhoId])
+  @@map("produto_variantes")
+}
+
+// =========================
+// PROMOÇÕES
+// =========================
+
+model Promocao {
+  id               Int       @id @default(autoincrement())
+  nome             String
+  precoPromocional Decimal   @map("preco_promocional") @db.Decimal(10, 2)
+  inicio           DateTime
+  fim              DateTime?
+  ativa            Boolean   @default(true)
+
+  produtoId Int     @map("produto_id")
+  produto   Produto @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  @@index([produtoId])
+  @@map("promocoes")
+}
+
+// =========================
+// CLIENTES
+// =========================
+
+model Cliente {
+  id       Int     @id @default(autoincrement())
+  nome     String
+  email    String
+  telefone String?
+  cpf      String?
+
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  enderecos Endereco[]
+  pedidos   Pedido[]
+
+  @@index([email])
+  @@map("clientes")
+}
+
+// =========================
+// ENDEREÇOS
+// =========================
+
+model Endereco {
+  id          Int     @id @default(autoincrement())
+  cep         String
+  logradouro  String
+  numero      String
+  complemento String?
+  bairro      String
+  cidade      String
+  estado      String
+
+  clienteId Int     @map("cliente_id")
+  cliente   Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  @@index([clienteId])
+  @@map("enderecos")
+}
+
+// =========================
+// PEDIDOS
+// =========================
+
+model Pedido {
+  id     Int    @id @default(autoincrement())
+  numero String @unique
+
+  status StatusPedido @default(AGUARDANDO_PAGAMENTO)
+
+  subtotal Decimal @db.Decimal(10, 2)
+
+  valorFrete Decimal @default(0) @map("valor_frete") @db.Decimal(10, 2)
+  desconto   Decimal @default(0) @db.Decimal(10, 2)
+  total      Decimal @db.Decimal(10, 2)
+
+  tipoEntrega TipoEntrega @map("tipo_entrega")
+
+  clienteId Int     @map("cliente_id")
+  cliente   Cliente @relation(fields: [clienteId], references: [id])
+
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  itens     PedidoItem[]
+  pagamento Pagamento?
+  entrega   Entrega?
+
+  @@index([clienteId])
+  @@index([status])
+  @@map("pedidos")
+}
+
+// =========================
+// ITENS DO PEDIDO
+// =========================
+
+model PedidoItem {
+  id         Int @id @default(autoincrement())
+  quantidade Int
+
+  precoUnitario Decimal @map("preco_unitario") @db.Decimal(10, 2)
+  subtotal      Decimal @db.Decimal(10, 2)
+
+  nomeProduto String @map("nome_produto")
+  tamanho     String
+  cor         String
+  sku         String
+
+  pedidoId Int    @map("pedido_id")
+  pedido   Pedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  varianteId Int             @map("variante_id")
+  variante   ProdutoVariante @relation(fields: [varianteId], references: [id])
+
+  @@index([pedidoId])
+  @@index([varianteId])
+  @@map("pedido_itens")
+}
+
+// =========================
+// PAGAMENTOS
+// =========================
+
+model Pagamento {
+  id Int @id @default(autoincrement())
+
+  forma  FormaPagamento
+  status StatusPagamento @default(PENDENTE)
+
+  valor Decimal @db.Decimal(10, 2)
+
+  provedor     String?
+  checkoutId   String? @unique @map("checkout_id")
+  checkoutUrl  String? @map("checkout_url")
+  transacaoId String? @unique @map("transacao_id")
+
+  pagoEm DateTime? @map("pago_em")
+
+  pedidoId Int    @unique @map("pedido_id")
+  pedido   Pedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  @@map("pagamentos")
+}
+
+// =========================
+// ENTREGA / RETIRADA
+// =========================
+
+model Entrega {
+  id Int @id @default(autoincrement())
+
+  tipo   TipoEntrega
+  status StatusEntrega @default(PENDENTE)
+
+  transportadora String?
+  codigoRastreio String? @map("codigo_rastreio")
+
+  cep         String?
+  logradouro  String?
+  numero      String?
+  complemento String?
+  bairro      String?
+  cidade      String?
+  estado      String?
+
+  enviadoEm  DateTime? @map("enviado_em")
+  entregueEm DateTime? @map("entregue_em")
+
+  pedidoId Int    @unique @map("pedido_id")
+  pedido   Pedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  @@map("entregas")
+}
