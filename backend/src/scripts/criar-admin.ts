@@ -6,8 +6,8 @@ async function main() {
   const nome = process.env.ADMIN_NOME;
   const email = process.env.ADMIN_EMAIL;
   const senha = process.env.ADMIN_PASSWORD;
-  if (!nome || !email || !senha || senha.length < 12) {
-    throw new Error("Informe nome, email e senha com pelo menos 12 caracteres.");
+  if (!nome || !email || !senha || senha.length < 6) {
+    throw new Error("Informe nome, email e senha com pelo menos 6 caracteres.");
   }
   const prisma = new PrismaService();
   try {
