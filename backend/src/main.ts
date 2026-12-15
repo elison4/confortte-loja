@@ -14,7 +14,7 @@ async function bootstrap() {
   const allowedOrigins = [
     'http://localhost:5173',
     process.env.FRONTEND_URL,
-  ].filter(Boolean);
+  ].filter((origin): origin is string => typeof origin === 'string' && origin.length > 0);
 
   app.enableCors({
     origin: allowedOrigins,
