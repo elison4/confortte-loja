@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { money, request } from '../services/api';
 import { Field, Empty } from '../components';
@@ -6,6 +6,7 @@ import { Field, Empty } from '../components';
 function Pedido({ cart, notify }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  const submitLock = useRef(false);
 
   const [form, setForm] = useState({
     nome: '',
@@ -180,6 +181,8 @@ function Pedido({ cart, notify }) {
 
   const submit = async event => {
     event.preventDefault();
+    if (submitLock.current) return;
+    submitLock.current = true;
     setBusy(true);
     setError('');
 
@@ -233,13 +236,26 @@ function Pedido({ cart, notify }) {
         };
       }
 
-      const order = await request('/pedidos', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-      });
+      const fingerprint = JSON.stringify(body);
+      const pendingKey = 'confortte-pending-checkout';
+      let pending = null;
+      try {
+        pending = JSON.parse(sessionStorage.getItem(pendingKey) || 'null');
+      } catch {
+        sessionStorage.removeItem(pendingKey);
+      }
+
+      let order;
+      if (pending && pending.fingerprint === fingerprint && pending.order?.id) {
+        order = pending.order;
+      } else {
+        order = await request('/pedidos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        sessionStorage.setItem(pendingKey, JSON.stringify({ fingerprint, order }));
+      }
 
       sessionStorage.setItem(
         'confortte-last-order',
@@ -263,6 +279,7 @@ function Pedido({ cart, notify }) {
         throw new Error('O ambiente de pagamento não retornou o endereço de pagamento.');
       }
 
+      sessionStorage.removeItem(pendingKey);
       notify('Pedido registrado. Redirecionando para o ambiente de pagamento...');
 
       // O pagamento acontece no ambiente seguro do ambiente de pagamento.
@@ -270,6 +287,7 @@ function Pedido({ cart, notify }) {
     } catch (err) {
       setError(err.message || 'Não foi possível iniciar o pagamento.');
     } finally {
+      submitLock.current = false;
       setBusy(false);
     }
   };
