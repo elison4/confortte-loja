@@ -359,6 +359,7 @@ function ProductGrid({ products }) {
 
 function ProductCard({ product: p }) {
   const img = imageOf(p);
+  const esgotado = Array.isArray(p.variantes) && p.variantes.length > 0 && p.variantes.every((v) => Number(v.estoque || 0) <= 0);
 
   return (
     <Link className="product-card" to={`/produto/${p.id}`}>
@@ -373,6 +374,7 @@ function ProductCard({ product: p }) {
         )}
 
         <span className="photo-tag">Conforttê</span>
+        {esgotado && <span className="stock-tag">ESGOTADO</span>}
       </div>
 
       <div className="product-info">
