@@ -105,6 +105,8 @@ function Confirmacao() {
         <div className="order-number">
           <small>Número do pedido</small>
           <b>{order.numero}</b>
+          <p style={{fontSize:"0.9rem",margin:"10px 0"}}>Copie e guarde este código para acompanhar o status do seu pedido na aba Acompanhar pedido.</p>
+          <button type="button" className="button" onClick={() => navigator.clipboard.writeText(order.numero)}>Copiar código do pedido</button>
 
           {order.total != null && <strong>{money(order.total)}</strong>}
 
