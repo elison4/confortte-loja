@@ -245,7 +245,10 @@ export class PedidosService {
 
         const valorFrete =
           dados.tipoEntrega === 'ENVIO'
-            ? calcularFretePorEstado(dados.endereco!.estado)
+            ? calcularFretePorEstado(
+                dados.endereco!.estado,
+                dados.endereco!.cidade,
+              )
             : 0;
 
         const desconto = 0;

@@ -15,6 +15,7 @@ function Pedido({ cart, notify }) {
   const [cepError, setCepError] = useState('');
   const [frete, setFrete] = useState(null);
   const [freteEstado, setFreteEstado] = useState('');
+  const [freteCidade, setFreteCidade] = useState('');
   const [freteLoading, setFreteLoading] = useState(false);
   const [freteError, setFreteError] = useState('');
 
@@ -98,19 +99,22 @@ function Pedido({ cart, notify }) {
 
   useEffect(() => {
     const estado = form.estado.trim().toUpperCase();
+    const cidade = form.cidade.trim();
 
     setFrete(null);
     setFreteEstado('');
+    setFreteCidade('');
     setFreteError('');
 
     if (form.tipoEntrega === 'RETIRADA') {
       setFrete(0);
       setFreteEstado('');
+      setFreteCidade('');
       setFreteLoading(false);
       return;
     }
 
-    if (estado.length !== 2) {
+    if (estado.length !== 2 || !cidade) {
       setFreteLoading(false);
       return;
     }
@@ -122,13 +126,14 @@ function Pedido({ cart, notify }) {
 
       try {
         const resultado = await request(
-          `/pedidos/frete?estado=${encodeURIComponent(estado)}`
+          `/pedidos/frete?estado=${encodeURIComponent(estado)}&cidade=${encodeURIComponent(cidade)}`
         );
 
         if (!ativo) return;
 
         setFrete(Number(resultado.valorFrete));
         setFreteEstado(estado);
+        setFreteCidade(cidade);
       } catch (err) {
         if (!ativo) return;
 
@@ -145,12 +150,13 @@ function Pedido({ cart, notify }) {
     return () => {
       ativo = false;
     };
-  }, [form.estado, form.tipoEntrega]);
+  }, [form.estado, form.cidade, form.tipoEntrega]);
 
   const freteAtual =
     form.tipoEntrega === 'RETIRADA'
       ? 0
-      : freteEstado === form.estado.trim().toUpperCase()
+      : freteEstado === form.estado.trim().toUpperCase() &&
+        freteCidade === form.cidade.trim()
         ? frete
         : null;
 
@@ -514,7 +520,7 @@ function Pedido({ cart, notify }) {
           </button>
 
           <small className="summary-disclaimer">
-            O frete é calculado por uma tabela fixa regional.
+            O frete é calculado por uma tabela fixa por estado.
             O pedido só será confirmado como pago após a validação
             do pagamento pelo backend.
           </small>

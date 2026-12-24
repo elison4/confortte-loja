@@ -26,8 +26,11 @@ export class PedidosController {
   ) {}
 
   @Get('frete')
-  consultarFrete(@Query('estado') estado: string) {
-    const valorFrete = calcularFretePorEstado(estado);
+  consultarFrete(
+    @Query('estado') estado: string,
+    @Query('cidade') cidade?: string,
+  ) {
+    const valorFrete = calcularFretePorEstado(estado, cidade);
 
     return {
       estado: estado.trim().toUpperCase(),

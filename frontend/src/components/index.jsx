@@ -24,7 +24,7 @@ function Brand({ light = false }) {
       className={`brand ${light ? 'brand-light' : ''}`}
     >
       <img
-        src="/logo-confortte.jpeg"
+        src="/logo-confortte.webp"
         alt="Conforttê Peças íntimas"
       />
       <span className="sr-only">
@@ -324,7 +324,7 @@ function Hero() {
         </h1>
 
         <p>
-          Peças íntimas infantis escolhidas com cuidado
+          Peças infantis escolhidas com cuidado
           para acompanhar os pequenos com conforto no dia a dia.
         </p>
 
