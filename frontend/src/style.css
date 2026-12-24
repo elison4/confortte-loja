@@ -99,3 +99,5 @@
   color: var(--red-dark);
   font-size: 22px;
 }
+
+.password-panel{max-width:620px;padding:28px}.password-title{display:flex;align-items:center;gap:12px;color:var(--red-dark)}.password-title h2{margin:0;font-size:20px}.password-description{color:var(--muted);margin:14px 0 24px}.password-form{display:grid;gap:18px}.password-form .field{display:grid;gap:8px}.password-form small{color:var(--muted);font-size:12px}.password-success{padding:12px 14px;border-radius:8px;background:#e8f5e9;color:#256b32;font-size:14px}@media(max-width:650px){.password-panel{padding:18px}}

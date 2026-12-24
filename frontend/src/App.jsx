@@ -16,6 +16,7 @@ import AdminLogin from './pages/admin/Login';
 import Dashboard from './pages/admin/Dashboard';
 import Estoque from './pages/admin/Estoque';
 import Pedidos from './pages/admin/Pedidos';
+import AlterarSenha from './pages/admin/AlterarSenha';
 import AdminLayout from './components/AdminLayout';
 
 export default function App() {
@@ -290,6 +291,7 @@ export default function App() {
           }
         />
 
+        <Route path="/admin/seguranca" element={<AdminLayout><AlterarSenha /></AdminLayout>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
