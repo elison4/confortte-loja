@@ -42,6 +42,7 @@ function Estoque({ products, categories, reload, notify }) {
   const [sizes, setSizes] = useState([]);
   const [newColor, setNewColor] = useState('');
   const [newSize, setNewSize] = useState('');
+  const [newCategory, setNewCategory] = useState('');
 
   const [form, setForm] = useState(formularioInicial);
   const [groups, setGroups] = useState([novaCor()]);
@@ -90,6 +91,7 @@ function Estoque({ products, categories, reload, notify }) {
     setShow(false);
     setNewColor('');
     setNewSize('');
+    setNewCategory('');
   };
 
   const openNewProduct = () => {
@@ -160,6 +162,60 @@ function Estoque({ products, categories, reload, notify }) {
     setEditingProduct(product);
     setErr('');
     setShow(true);
+  };
+
+  const addCategory = async () => {
+    const nome = newCategory.trim();
+
+    if (!nome) {
+      setErr('Informe o nome da categoria.');
+      return;
+    }
+
+    try {
+      setErr('');
+
+      const category = await request('/categorias', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nome,
+          slug: slugify(nome),
+          ativa: true,
+        }),
+      });
+
+      setNewCategory('');
+      update('categoriaId', String(category.id));
+
+      await reload();
+      notify?.('Categoria cadastrada com sucesso.');
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
+  const deleteCategory = async category => {
+    if (!window.confirm(`Deseja excluir a categoria "${category.nome}"?`)) {
+      return;
+    }
+
+    try {
+      setErr('');
+
+      await request(`/categorias/${category.id}`, {
+        method: 'DELETE',
+      });
+
+      if (String(form.categoriaId) === String(category.id)) {
+        update('categoriaId', '');
+      }
+
+      await reload();
+      notify?.('Categoria excluída com sucesso.');
+    } catch (e) {
+      setErr(e.message);
+    }
   };
 
   const addColor = async () => {
@@ -466,6 +522,53 @@ function Estoque({ products, categories, reload, notify }) {
                 ))}
               </select>
             </label>
+
+            <div
+              className="admin-panel"
+              style={{ gridColumn: '1 / -1', marginTop: -8 }}
+            >
+              <h3>Gerenciar categorias</h3>
+
+              <div className="stock-edit">
+                <input
+                  value={newCategory}
+                  maxLength={100}
+                  placeholder="Nome da nova categoria"
+                  onChange={e => setNewCategory(e.target.value)}
+                />
+
+                <button
+                  type="button"
+                  className="button button-outline"
+                  onClick={addCategory}
+                >
+                  <Plus size={15} /> Adicionar categoria
+                </button>
+              </div>
+
+              <div style={{ marginTop: 12 }}>
+                {categories.map(category => (
+                  <div
+                    key={category.id}
+                    className="stock-edit"
+                    style={{ marginBottom: 8 }}
+                  >
+                    <span>
+                      {category.nome}
+                      {!category.ativa ? ' (inativa)' : ''}
+                    </span>
+
+                    <button
+                      type="button"
+                      className="button button-outline"
+                      onClick={() => deleteCategory(category)}
+                    >
+                      <Trash2 size={14} /> Excluir
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
 
             <label className="field">
               <span>Público</span>
