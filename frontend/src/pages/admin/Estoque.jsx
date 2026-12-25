@@ -43,6 +43,7 @@ function Estoque({ products, categories, reload, notify }) {
   const [newColor, setNewColor] = useState('');
   const [newSize, setNewSize] = useState('');
   const [newCategory, setNewCategory] = useState('');
+  const [showCategories, setShowCategories] = useState(false);
 
   const [form, setForm] = useState(formularioInicial);
   const [groups, setGroups] = useState([novaCor()]);
@@ -523,51 +524,62 @@ function Estoque({ products, categories, reload, notify }) {
               </select>
             </label>
 
-            <div
-              className="admin-panel"
-              style={{ gridColumn: '1 / -1', marginTop: -8 }}
-            >
-              <h3>Gerenciar categorias</h3>
+             <div style={{ gridColumn: '1 / -1', marginTop: -8 }}>
+              <button
+                type="button"
+                className="button button-outline"
+                onClick={() => setShowCategories(value => !value)}
+              >
+                {showCategories
+                  ? 'Fechar gerenciamento de categorias'
+                  : 'Gerenciar categorias'}
+              </button>
 
-              <div className="stock-edit">
-                <input
-                  value={newCategory}
-                  maxLength={100}
-                  placeholder="Nome da nova categoria"
-                  onChange={e => setNewCategory(e.target.value)}
-                />
+              {showCategories && (
+                <div className="admin-panel" style={{ marginTop: 12 }}>
+                  <h3>Gerenciar categorias</h3>
 
-                <button
-                  type="button"
-                  className="button button-outline"
-                  onClick={addCategory}
-                >
-                  <Plus size={15} /> Adicionar categoria
-                </button>
-              </div>
-
-              <div style={{ marginTop: 12 }}>
-                {categories.map(category => (
-                  <div
-                    key={category.id}
-                    className="stock-edit"
-                    style={{ marginBottom: 8 }}
-                  >
-                    <span>
-                      {category.nome}
-                      {!category.ativa ? ' (inativa)' : ''}
-                    </span>
+                  <div className="stock-edit">
+                    <input
+                      value={newCategory}
+                      maxLength={100}
+                      placeholder="Nome da nova categoria"
+                      onChange={e => setNewCategory(e.target.value)}
+                    />
 
                     <button
                       type="button"
                       className="button button-outline"
-                      onClick={() => deleteCategory(category)}
+                      onClick={addCategory}
                     >
-                      <Trash2 size={14} /> Excluir
+                      <Plus size={15} /> Adicionar categoria
                     </button>
                   </div>
-                ))}
-              </div>
+
+                  <div style={{ marginTop: 12 }}>
+                    {categories.map(category => (
+                      <div
+                        key={category.id}
+                        className="stock-edit"
+                        style={{ marginBottom: 8 }}
+                      >
+                        <span>
+                          {category.nome}
+                          {!category.ativa ? ' (inativa)' : ''}
+                        </span>
+
+                        <button
+                          type="button"
+                          className="button button-outline"
+                          onClick={() => deleteCategory(category)}
+                        >
+                          <Trash2 size={14} /> Excluir
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <label className="field">

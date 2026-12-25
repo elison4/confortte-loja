@@ -97,4 +97,10 @@ export class CategoriasService {
       },
     });
   }
+  async remover(id: number) {
+    await this.buscarPorId(id);
+    const total = await this.prisma.produto.count({where:{categoriaId:id}});
+    if(total>0) throw new ConflictException('Esta categoria possui produtos vinculados e não pode ser excluída. Desative-a se não quiser mais utilizá-la.');
+    return this.prisma.categoria.delete({where:{id}});
+  }
 }
