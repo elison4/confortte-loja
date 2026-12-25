@@ -27,13 +27,13 @@ export class UploadsController {
       },
     }),
   )
-  enviarImagem(@UploadedFile() arquivo: any)  {
+  async enviarImagem(@UploadedFile() arquivo: any)  {
     if (!arquivo) {
       throw new BadRequestException(
         'Nenhuma imagem foi enviada.',
       );
     }
 
-    return this.uploadsService.salvarImagem(arquivo);
+    return await this.uploadsService.salvarImagem(arquivo);
   }
 }

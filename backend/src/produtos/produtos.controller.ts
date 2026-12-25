@@ -145,8 +145,7 @@ export class ProdutosController {
       throw new BadRequestException('Selecione uma imagem.');
     }
 
-    const imagemSalva =
-      this.uploadsService.salvarImagem(arquivo);
+    const imagemSalva = await this.uploadsService.salvarImagem(arquivo);
 
     return this.produtosService.adicionarImagem(id, {
       url: imagemSalva.caminho,
